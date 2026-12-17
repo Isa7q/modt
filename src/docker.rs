@@ -2,6 +2,7 @@
 
 use crate::ModuleConfig;
 use crate::color::ColorResolver;
+use crate::command::{LIMIT, output_within};
 use crate::lang::tr;
 use std::collections::BTreeMap;
 
@@ -147,26 +148,22 @@ pub fn print_docker(config: &ModuleConfig, resolver: &ColorResolver) {
         tr("Docker Status", "Status do Docker")
     );
 
-    let output = std::process::Command::new("docker")
-        .args([
-            "ps",
-            "-a",
-            "--format",
-            "{{.Names}}\t{{.Status}}\t{{.State}}",
-        ])
-        .output();
-    let stdout = match output {
-        Ok(out) if out.status.success() => String::from_utf8_lossy(&out.stdout).into_owned(),
-        _ => {
-            println!(
-                "  {}",
-                tr(
-                    "Could not get the Docker status",
-                    "Erro ao obter status do Docker"
-                )
-            );
-            return;
-        }
+    let mut docker = std::process::Command::new("docker");
+    docker.args([
+        "ps",
+        "-a",
+        "--format",
+        "{{.Names}}\t{{.Status}}\t{{.State}}",
+    ]);
+    let Some(stdout) = output_within(&mut docker, LIMIT) else {
+        println!(
+            "  {}",
+            tr(
+                "Could not get the Docker status",
+                "Erro ao obter status do Docker"
+            )
+        );
+        return;
     };
 
     let apps = config.apps.clone().unwrap_or_default();

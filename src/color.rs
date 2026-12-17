@@ -127,6 +127,11 @@ pub fn selected() -> String {
     })
 }
 
+/// A colored panel label. Only the text is padded: escape codes take no columns.
+pub fn field(color: &str, label: &str, reset: &str) -> String {
+    format!("{color}{label:<10}{reset}")
+}
+
 pub struct ColorResolver {
     theme: Theme,
 }

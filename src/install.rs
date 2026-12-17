@@ -69,28 +69,36 @@ fn set_mode(path: &Path, mode: u32) -> io::Result<()> {
     fs::set_permissions(path, fs::Permissions::from_mode(mode))
 }
 
+fn recorded(layout: &Layout, path: &str) -> bool {
+    fs::read_to_string(layout.path(BACKUP).join("manifest"))
+        .unwrap_or_default()
+        .lines()
+        .any(|l| l.split('\t').nth(1) == Some(path))
+}
+
 /// Appends one `action<TAB>path<TAB>value` line, keeping only the first record of each path
 /// so that a second install does not overwrite the original state.
-fn record(layout: &Layout, action: &str, path: &str, value: &str) -> io::Result<bool> {
+fn record(layout: &Layout, action: &str, path: &str, value: &str) -> io::Result<()> {
     let manifest = layout.path(BACKUP).join("manifest");
     fs::create_dir_all(layout.path(BACKUP))?;
-    let existing = fs::read_to_string(&manifest).unwrap_or_default();
-    if existing.lines().any(|l| l.split('\t').nth(1) == Some(path)) {
-        return Ok(false);
+    if recorded(layout, path) {
+        return Ok(());
     }
     let mut file = fs::OpenOptions::new()
         .create(true)
         .append(true)
         .open(manifest)?;
-    writeln!(file, "{action}\t{path}\t{value}")?;
-    Ok(true)
+    writeln!(file, "{action}\t{path}\t{value}")
 }
 
 /// Saves a copy of a file that is about to be edited.
 fn back_up(layout: &Layout, path: &str) -> io::Result<()> {
     let copy = path.replace('/', "_");
-    if record(layout, "restore", path, &copy)? {
-        fs::copy(layout.path(path), layout.path(BACKUP).join(copy))?;
+    // Copied before it is recorded, so the manifest never points to a missing backup.
+    if !recorded(layout, path) {
+        fs::create_dir_all(layout.path(BACKUP))?;
+        fs::copy(layout.path(path), layout.path(BACKUP).join(&copy))?;
+        record(layout, "restore", path, &copy)?;
     }
     Ok(())
 }
@@ -149,7 +157,31 @@ pub fn plan(user: &str) -> String {
     if tr("en", "pt") == "en" { en } else { pt_br }
 }
 
+/// Installs, undoing everything if a first installation fails part of the way.
+/// A failed update keeps the previous installation and its backups.
 pub fn install(layout: &Layout, user: &str, binary: &Path) -> io::Result<()> {
+    let manifest = layout.path(BACKUP).join("manifest");
+    let update = manifest.exists();
+    let result = apply(layout, user, binary);
+    if result.is_err() && !update && manifest.exists() {
+        match uninstall(layout) {
+            Ok(()) => eprintln!(
+                "{}",
+                tr("The changes were undone.", "As mudanças foram desfeitas.")
+            ),
+            Err(e) => eprintln!(
+                "{}: {e}",
+                tr(
+                    "Could not undo; run --uninstall",
+                    "Não foi possível desfazer; rode --uninstall"
+                )
+            ),
+        }
+    }
+    result
+}
+
+fn apply(layout: &Layout, user: &str, binary: &Path) -> io::Result<()> {
     if !valid_user(user) {
         return Err(error(format!(
             "{}: '{user}'",
@@ -284,6 +316,23 @@ mod tests {
             "ENABLED=1\n"
         );
         for path in [BINARY, SCRIPT, SSHD, BACKUP] {
+            assert!(!layout.path(path).exists(), "{path} left behind");
+        }
+        fs::remove_dir_all(&layout.root).unwrap();
+    }
+
+    #[test]
+    fn a_failed_install_is_undone() {
+        let layout = fake_system("rollback");
+        // A directory where the SSH drop-in goes makes the last step fail.
+        fs::create_dir_all(layout.path(SSHD)).unwrap();
+
+        assert!(install(&layout, "alice", &layout.path("binary")).is_err());
+
+        let help = layout.path("etc/update-motd.d/10-help-text");
+        assert_eq!(mode_of(&help).unwrap(), 0o755);
+        assert_eq!(fs::read_to_string(layout.path(MOTD)).unwrap(), "welcome\n");
+        for path in [BINARY, SCRIPT, BACKUP] {
             assert!(!layout.path(path).exists(), "{path} left behind");
         }
         fs::remove_dir_all(&layout.root).unwrap();

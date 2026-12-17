@@ -35,6 +35,7 @@ the output of `lspci -nn` for the display device and the GPU line printed by the
 | `src/disk.rs` | disk panel |
 | `src/docker.rs` | Docker panel and container categories |
 | `src/gpu.rs` | GPU detection |
+| `src/command.rs` | external commands with a time limit |
 | `src/color.rs`, `themes/` | themes; a new one is a `.yml` file plus its name in `BUILT_IN` |
 | `src/install.rs` | install and uninstall |
 | `.config/modt/` | default configuration, built into the binary |

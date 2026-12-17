@@ -114,3 +114,20 @@ fn unknown_arguments_fail_and_help_succeeds() {
     assert!(!run("--nope").status.success());
     assert!(run("--help").status.success());
 }
+
+#[test]
+fn panel_labels_line_up() {
+    let output = run_motd("align", None);
+    let mut plain = String::new();
+    let mut chars = output.chars();
+    while let Some(c) = chars.next() {
+        if c == '\x1b' {
+            chars.by_ref().find(|&c| c == 'm');
+        } else {
+            plain.push(c);
+        }
+    }
+    let columns: Vec<usize> = plain.lines().filter_map(|line| line.find(" : ")).collect();
+    assert!(columns.len() > 5, "{plain}");
+    assert!(columns.iter().all(|&c| c == columns[0]), "{plain}");
+}

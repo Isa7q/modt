@@ -1,6 +1,6 @@
 //! System information and temperature panels.
 
-use crate::color::ColorResolver;
+use crate::color::{ColorResolver, field};
 use crate::gpu::print_gpu;
 use crate::lang::tr;
 use std::fs;
@@ -56,16 +56,16 @@ pub fn print_temperature(resolver: &ColorResolver) {
         };
 
         println!(
-            "  {:<16} : {}{:.1}°C{}",
-            format!("{}{}{}", l_color, name, reset),
+            "  {} : {}{:.1}°C{}",
+            field(&l_color, name, &reset),
             temp_color,
             temp,
             reset
         );
     } else {
         println!(
-            "  {:<16} : {}",
-            format!("{}{}{}", l_color, name, reset),
+            "  {} : {}",
+            field(&l_color, name, &reset),
             tr("no sensor", "sem sensor")
         );
     }
@@ -84,25 +84,17 @@ pub fn print_system_info(sys: &System, resolver: &ColorResolver) {
     let kernel =
         System::kernel_version().unwrap_or_else(|_| tr("Unknown", "Desconhecido").to_string());
 
-    println!(
-        "  {:<16} : {}",
-        format!("{}Distro{}", l_color, reset),
-        distro
-    );
-    println!("  {:<16} : {}", format!("{}Host{}", l_color, reset), host);
-    println!(
-        "  {:<16} : {}",
-        format!("{}Kernel{}", l_color, reset),
-        kernel
-    );
+    println!("  {} : {}", field(&l_color, "Distro", &reset), distro);
+    println!("  {} : {}", field(&l_color, "Host", &reset), host);
+    println!("  {} : {}", field(&l_color, "Kernel", &reset), kernel);
 
     let total_seconds = System::uptime().unwrap_or(0);
     let days = total_seconds / 86400;
     let hours = (total_seconds % 86400) / 3600;
     let minutes = (total_seconds % 3600) / 60;
     println!(
-        "\n  {:<16} : {}{}{} {}, {}{}{} {}, {}{}{} {}",
-        format!("{}{}{}", l_color, tr("Uptime", "Ligado há"), reset),
+        "\n  {} : {}{}{} {}, {}{}{} {}, {}{}{} {}",
+        field(&l_color, tr("Uptime", "Ligado há"), &reset),
         n_color,
         days,
         reset,
@@ -119,8 +111,8 @@ pub fn print_system_info(sys: &System, resolver: &ColorResolver) {
 
     let load = System::load_average().unwrap_or_default();
     println!(
-        "  {:<16} : {}{:.2}{} (1m), {}{:.2}{} (5m), {}{:.2}{} (15m)",
-        format!("{}{}{}", l_color, tr("Load", "Carga"), reset),
+        "  {} : {}{:.2}{} (1m), {}{:.2}{} (5m), {}{:.2}{} (15m)",
+        field(&l_color, tr("Load", "Carga"), &reset),
         n_color,
         load.one,
         reset,
@@ -132,8 +124,8 @@ pub fn print_system_info(sys: &System, resolver: &ColorResolver) {
         reset
     );
     println!(
-        "\n  {:<16} : {}{}{} (total)",
-        format!("{}{}{}", l_color, tr("Processes", "Processos"), reset),
+        "\n  {} : {}{}{} (total)",
+        field(&l_color, tr("Processes", "Processos"), &reset),
         n_color,
         task_count(),
         reset
@@ -146,8 +138,8 @@ pub fn print_system_info(sys: &System, resolver: &ColorResolver) {
     let physical_cores = System::physical_core_count().unwrap_or(1);
 
     println!(
-        "  {:<16} : {}{}{} ({} {})",
-        format!("{}CPU{}", l_color, reset),
+        "  {} : {}{}{} ({} {})",
+        field(&l_color, "CPU", &reset),
         n_color,
         cpu_model,
         reset,
@@ -162,8 +154,8 @@ pub fn print_system_info(sys: &System, resolver: &ColorResolver) {
     let used_mem = sys.used_memory() as f64 / 1024.0 / 1024.0 / 1024.0;
     let free_mem = sys.available_memory() as f64 / 1024.0 / 1024.0 / 1024.0;
     println!(
-        "  {:<16} : {}{:.1}Gi{} {}, {}{:.1}Gi{} {}, {}{:.1}Gi{} {}",
-        format!("{}{}{}", l_color, tr("Memory", "Memória"), reset),
+        "  {} : {}{:.1}Gi{} {}, {}{:.1}Gi{} {}, {}{:.1}Gi{} {}",
+        field(&l_color, tr("Memory", "Memória"), &reset),
         n_color,
         used_mem,
         reset,

@@ -1,4 +1,5 @@
 mod color;
+mod command;
 mod config;
 mod disk;
 mod docker;

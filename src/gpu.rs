@@ -1,4 +1,5 @@
-use crate::color::ColorResolver;
+use crate::color::{ColorResolver, field};
+use crate::command::{LIMIT, output_within};
 use crate::lang::tr;
 use std::fs;
 use std::path::Path;
@@ -42,7 +43,7 @@ pub fn print_gpu(resolver: &ColorResolver) {
         }
         println!(
             "  {:<16} : {n_color}{model}{reset}{details}",
-            format!("{l_color}GPU{reset}")
+            field(&l_color, "GPU", &reset)
         );
     }
 }
@@ -120,14 +121,12 @@ struct SmiInfo {
 
 /// Needs the proprietary driver; with `nouveau` the name comes from `lspci`.
 fn nvidia_smi(slot: &str) -> Option<SmiInfo> {
-    let out = Command::new("nvidia-smi")
-        .args([
-            "--query-gpu=pci.bus_id,name,clocks.sr,utilization.gpu",
-            "--format=csv,noheader,nounits",
-        ])
-        .output()
-        .ok()?;
-    parse_smi(&String::from_utf8_lossy(&out.stdout), slot)
+    let mut command = Command::new("nvidia-smi");
+    command.args([
+        "--query-gpu=pci.bus_id,name,clocks.sr,utilization.gpu",
+        "--format=csv,noheader,nounits",
+    ]);
+    parse_smi(&output_within(&mut command, LIMIT)?, slot)
 }
 
 fn parse_smi(csv: &str, slot: &str) -> Option<SmiInfo> {

@@ -34,7 +34,8 @@ sudo ubuntu-motd --uninstall                     # restores the backups
 
 The installer puts the binary in `/usr/local/bin`, adds `/etc/update-motd.d/00-ubuntu-motd`,
 disables the other MOTD scripts, empties `/etc/motd`, turns off `motd-news` and adds an SSH drop-in
-(`PrintMotd no`, `PrintLastLog no`). The original files are kept in `/var/backups/ubuntu-motd`.
+(`PrintMotd no`, `PrintLastLog no`). The original files are kept in `/var/backups/ubuntu-motd`, and
+a first installation that fails part of the way is undone.
 
 Try it on a disposable machine first, and keep an SSH session open until a new login works.
 
