@@ -1,0 +1,2 @@
+# Built-in themes: `ubuntu-motd --themes`. Your own go in themes/<name>.yml.
+theme: catppuccin-mocha

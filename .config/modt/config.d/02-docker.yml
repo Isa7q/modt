@@ -1,0 +1,10 @@
+enabled: true
+module_type: "docker"
+color: "\x1b[38;2;203;166;247m"
+hide_stopped: true
+# Main containers, most relevant first (up to 15 are shown).
+# main: [jellyfin, sonarr, radarr]
+# Category of containers the program does not know: media, arr, downloads, network,
+# database, dev or other.
+# apps:
+#   my-app: dev

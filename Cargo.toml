@@ -1,0 +1,12 @@
+[package]
+name = "ubuntu-motd"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "GPL-3.0-or-later"
+description = "Message of the day for Linux with system, Docker and disk panels"
+
+[dependencies]
+sysinfo = "0.40"
+serde = { version = "1.0", features = ["derive"] }
+serde_yaml_ng = "0.10"

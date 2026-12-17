@@ -1,0 +1,4 @@
+enabled: false
+module_type: "logo"
+text: |
+  ubuntu-motd
