@@ -12,7 +12,15 @@ disk usage, configured with YAML files. The interface is in English or Brazilian
 GPUs: Intel (including Arc), AMD and NVIDIA. AMD, NVIDIA and Arc are covered by tests with
 simulated data only.
 
-## Try it
+## Install
+
+Linux x86_64, prebuilt binary, no root needed:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Isa7q/modt/main/install.sh | sh
+```
+
+## Build from source
 
 ```bash
 cargo build --release
