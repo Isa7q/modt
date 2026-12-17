@@ -5,6 +5,15 @@ use crate::color::ColorResolver;
 use crate::lang::tr;
 use sysinfo::Disks;
 
+/// Kernel paths and the layers Docker mounts for each container are not disks.
+/// An overlay root is kept: it is the disk when running inside a container.
+fn is_shown(file_system: &str, mount: &str) -> bool {
+    let kernel_path = ["/sys", "/proc", "/dev"]
+        .iter()
+        .any(|prefix| mount.starts_with(prefix));
+    !kernel_path && (file_system != "overlay" || mount == "/")
+}
+
 pub fn print_disks(config: &ModuleConfig, resolver: &ColorResolver) {
     let p_color = resolver.get_color("primaria");
     let b_fill = resolver.get_color("barra_preenchida");
@@ -17,7 +26,7 @@ pub fn print_disks(config: &ModuleConfig, resolver: &ColorResolver) {
 
     for disk in disks {
         let mut mount = disk.mount_point().to_str().unwrap_or("").to_string();
-        if mount.starts_with("/sys") || mount.starts_with("/proc") || mount.starts_with("/dev") {
+        if !is_shown(&disk.file_system().to_string_lossy(), &mount) {
             continue;
         }
 
@@ -101,4 +110,18 @@ pub fn print_disks(config: &ModuleConfig, resolver: &ColorResolver) {
         println!("  {}{}{}{}", color, bar_fill, bar_empty, reset);
     }
     println!();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hides_container_layers_but_keeps_real_disks() {
+        assert!(!is_shown("overlay", "/var/lib/docker/overlay2/abc/merged"));
+        assert!(!is_shown("tmpfs", "/dev/shm"));
+        assert!(is_shown("overlay", "/"));
+        assert!(is_shown("ext4", "/"));
+        assert!(is_shown("fuse.rclone", "/mnt/drive"));
+    }
 }

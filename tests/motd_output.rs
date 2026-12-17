@@ -96,3 +96,9 @@ fn english_by_default_and_portuguese_on_request() {
         "{portuguese}"
     );
 }
+
+#[test]
+fn container_layers_are_not_listed_as_disks() {
+    let output = run_motd("overlay", None);
+    assert!(!output.contains("/merged"), "{output}");
+}
