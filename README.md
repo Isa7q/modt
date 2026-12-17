@@ -77,8 +77,3 @@ Built-in palettes come from [Catppuccin](https://github.com/catppuccin/catppucci
 [Dracula](https://github.com/dracula/dracula-theme), [Gruvbox](https://github.com/morhetz/gruvbox),
 [Nord](https://github.com/nordtheme/nord) and
 [Tokyo Night](https://github.com/enkia/tokyo-night-vscode-theme), all under the MIT license.
-
-Palettes come from [Catppuccin](https://github.com/catppuccin/palette),
-[Dracula](https://github.com/dracula/dracula-theme), [Gruvbox](https://github.com/morhetz/gruvbox),
-[Nord](https://github.com/nordtheme/nord) and
-[Tokyo Night](https://github.com/enkia/tokyo-night-vscode-theme).

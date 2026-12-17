@@ -33,8 +33,10 @@ pub fn print_temperature(resolver: &ColorResolver) {
         }
     }
 
-    // Fallback: no sensor was recognised as the CPU one
-    if max_temp.is_none() && !components.is_empty() {
+    // Fallback: no sensor was recognised as the CPU one, so it is not labelled "CPU".
+    let mut name = "CPU Temp";
+    if max_temp.is_none() {
+        name = "Temp";
         max_temp = components.iter().find_map(|c| c.temperature());
     }
 
@@ -55,7 +57,7 @@ pub fn print_temperature(resolver: &ColorResolver) {
 
         println!(
             "  {:<16} : {}{:.1}°C{}",
-            format!("{}CPU Temp{}", l_color, reset),
+            format!("{}{}{}", l_color, name, reset),
             temp_color,
             temp,
             reset
@@ -63,7 +65,7 @@ pub fn print_temperature(resolver: &ColorResolver) {
     } else {
         println!(
             "  {:<16} : {}",
-            format!("{}CPU Temp{}", l_color, reset),
+            format!("{}{}{}", l_color, name, reset),
             tr("no sensor", "sem sensor")
         );
     }

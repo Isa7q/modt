@@ -72,7 +72,6 @@ struct Container {
     unhealthy: bool,
 }
 
-/// The user's `apps` entries come first, then the built-in list.
 /// Name shown in the chart.
 fn label(key: &str) -> &'static str {
     match key {
@@ -100,6 +99,7 @@ fn category_of(value: &str) -> Option<usize> {
     CATEGORIES.iter().position(|c| c.0 == key)
 }
 
+/// The user's `apps` entries come first, then the built-in list.
 fn classify(name: &str, apps: &BTreeMap<String, String>) -> (usize, &'static str) {
     let custom = apps
         .iter()
@@ -142,7 +142,10 @@ pub fn print_docker(config: &ModuleConfig, resolver: &ColorResolver) {
     let title = resolver.get_color("primaria");
     let text = resolver.get_color("texto");
     let reset = "\x1b[0m";
-    println!("\n{title}\u{f308}  Docker Status{reset}");
+    println!(
+        "\n{title}\u{f308}  {}{reset}",
+        tr("Docker Status", "Status do Docker")
+    );
 
     let output = std::process::Command::new("docker")
         .args([

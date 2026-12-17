@@ -63,7 +63,7 @@ pub fn print_disks(config: &ModuleConfig, resolver: &ColorResolver) {
         let mount_width = 30;
 
         // Shorten long mount points
-        let display_mount = if mount.len() > mount_width {
+        let display_mount = if mount.chars().count() > mount_width {
             format!(
                 "...{}",
                 mount

@@ -1,6 +1,5 @@
 enabled: true
 module_type: "disk"
-color: "\x1b[38;2;203;166;247m"
 # Display names: any mount point containing the key is shown with the value.
 # labels:
 #   /mnt/data: Data

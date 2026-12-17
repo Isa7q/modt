@@ -48,12 +48,18 @@ fn print_last_login() {
     };
     let stdout = String::from_utf8_lossy(&output.stdout);
     println!(
-        "Last login: {}",
-        stdout
-            .lines()
-            .nth(1)
-            .unwrap_or(tr("first login", "primeiro login"))
+        "{}: {}",
+        tr("Last login", "Último acesso"),
+        previous_login(&stdout).unwrap_or(tr("first login", "primeiro login"))
     );
+}
+
+/// The second session listed by `last`; the first one is the current login.
+/// The blank line and the "wtmp begins" footer are not sessions.
+fn previous_login(last: &str) -> Option<&str> {
+    last.lines()
+        .take_while(|line| !line.trim().is_empty())
+        .nth(1)
 }
 
 fn print_motd(theme: &str) {
@@ -111,7 +117,7 @@ fn confirm(question: &str) -> bool {
     let _ = std::io::stdout().flush();
     let mut answer = String::new();
     std::io::stdin().read_line(&mut answer).is_ok()
-        && ["y", "s"].contains(&answer.trim().to_ascii_lowercase().as_str())
+        && ["y", "yes", "s", "sim"].contains(&answer.trim().to_ascii_lowercase().as_str())
 }
 
 fn system_command(install: bool, assume_yes: bool) -> std::io::Result<()> {
@@ -168,6 +174,13 @@ fn system_command(install: bool, assume_yes: bool) -> std::io::Result<()> {
     Ok(())
 }
 
+fn usage() -> String {
+    format!(
+        "{}: ubuntu-motd [--themes | --theme NAME | --init-config | --install [--yes] | --uninstall [--yes]]",
+        tr("usage", "uso")
+    )
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let assume_yes = args.iter().any(|a| a == "--yes");
@@ -195,12 +208,13 @@ fn main() -> ExitCode {
                     tr("file(s) created in", "arquivo(s) criado(s) em")
                 )
             }),
-        Some(_) => {
-            println!(
-                "{}: ubuntu-motd [--themes | --theme NAME | --init-config | --install [--yes] | --uninstall [--yes]]",
-                tr("usage", "uso")
-            );
+        Some("-h" | "--help") => {
+            println!("{}", usage());
             Ok(())
+        }
+        Some(_) => {
+            eprintln!("{}", usage());
+            return ExitCode::FAILURE;
         }
     };
     match result {
@@ -209,5 +223,21 @@ fn main() -> ExitCode {
             eprintln!("{}: {e}", tr("Error", "Erro"));
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn previous_login_skips_the_footer() {
+        let footer = "\nwtmp begins Mon Jan  1 00:00:00 2026\n";
+        assert_eq!(
+            previous_login(&format!("now\nbefore\n{footer}")),
+            Some("before")
+        );
+        assert_eq!(previous_login(&format!("now\n{footer}")), None);
+        assert_eq!(previous_login(footer), None);
     }
 }

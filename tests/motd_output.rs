@@ -102,3 +102,15 @@ fn container_layers_are_not_listed_as_disks() {
     let output = run_motd("overlay", None);
     assert!(!output.contains("/merged"), "{output}");
 }
+
+#[test]
+fn unknown_arguments_fail_and_help_succeeds() {
+    let run = |arg: &str| {
+        Command::new(env!("CARGO_BIN_EXE_ubuntu-motd"))
+            .arg(arg)
+            .output()
+            .unwrap()
+    };
+    assert!(!run("--nope").status.success());
+    assert!(run("--help").status.success());
+}
