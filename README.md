@@ -87,15 +87,19 @@ ssh() {
     printf '\033[H\033[2J'
     command ssh "$1"
     _ssh_rc=$?
+    # A remote program (vim, tmux, htop) or a dropped connection can leave mouse tracking on,
+    # and the terminal then prints codes such as `64;73;26M`: turn it off.
+    printf '\033[?1000l\033[?1002l\033[?1003l\033[?1004l\033[?1005l\033[?1006l\033[?1015l'
     # 255 means ssh itself failed: keep its error message on screen.
     [ "$_ssh_rc" -eq 255 ] || printf '\033[H\033[2J'
     return "$_ssh_rc"
 }
 ```
 
-It clears the screen before the login and again when you log out. Options, remote commands,
-other hosts, scripts and pipes are left alone. It needs no `clear` binary and was checked in bash,
-zsh and dash; it does not work in fish, which has a different syntax.
+It clears the screen before the login and again when you log out, and turns off the terminal's
+mouse and focus reporting after the session. Options, remote commands, other hosts, scripts and
+pipes are left alone. It needs no `clear` binary and was checked in bash, zsh and dash; it does
+not work in fish, which has a different syntax.
 
 If your screen is cleared before the SSH login and you did not set this up, look for a `clear` in
 the client's rc files: `grep -nE 'clear|ssh' ~/.zshrc ~/.bashrc ~/.ssh/config`.
