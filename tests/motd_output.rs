@@ -6,6 +6,12 @@ use std::process::Command;
 
 /// Copies the project's `.config/modt` into a new HOME and returns what the binary prints.
 fn run_motd(test: &str, disk_yml: Option<&str>) -> String {
+    run_motd_with(test, disk_yml, None)
+}
+
+/// With `cache`, the update cache is seeded and the check stays on; without it the check is
+/// off, so the tests never reach the network.
+fn run_motd_with(test: &str, disk_yml: Option<&str>, cache: Option<&str>) -> String {
     let shipped = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(".config/modt");
     let home = std::env::temp_dir().join(format!("motd-{test}-{}", std::process::id()));
     for dir in ["config.d"] {
@@ -20,11 +26,21 @@ fn run_motd(test: &str, disk_yml: Option<&str>) -> String {
         fs::write(home.join(".config/modt/config.d/03-disk.yml"), yml).unwrap();
     }
 
-    let output = Command::new(env!("CARGO_BIN_EXE_ubuntu-motd"))
+    let mut command = Command::new(env!("CARGO_BIN_EXE_ubuntu-motd"));
+    command
         .env("HOME", &home)
-        .current_dir(&home)
-        .output()
-        .unwrap();
+        .env_remove("XDG_CACHE_HOME")
+        .current_dir(&home);
+    match cache {
+        Some(text) => {
+            fs::create_dir_all(home.join(".cache/modt")).unwrap();
+            fs::write(home.join(".cache/modt/latest-version"), text).unwrap();
+        }
+        None => {
+            command.env("UBUNTU_MOTD_NO_UPDATE_CHECK", "1");
+        }
+    }
+    let output = command.output().unwrap();
     fs::remove_dir_all(&home).unwrap();
     assert!(
         output.status.success(),
@@ -146,5 +162,41 @@ fn disk_bar_uses_plain_unicode_glyphs() {
             .chars()
             .all(|c| !('\u{E000}'..='\u{F8FF}').contains(&c)),
         "private-use glyphs need a Nerd Font and break on Termux: {panel}"
+    );
+}
+
+fn now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+}
+
+#[test]
+fn notice_shows_a_newer_cached_version_only() {
+    // A fresh cache: no background check is started and nothing touches the network.
+    let newer = run_motd_with("notice-new", None, Some(&format!("{} 99.0.0\n", now())));
+    assert!(newer.contains("99.0.0"), "{newer}");
+    assert!(newer.contains("ubuntu-motd --update"), "{newer}");
+
+    let current = env!("CARGO_PKG_VERSION");
+    let same = run_motd_with("notice-same", None, Some(&format!("{} {current}\n", now())));
+    assert!(!same.contains("--update"), "{same}");
+}
+
+#[test]
+fn notice_is_off_when_the_check_is_disabled() {
+    assert!(!run_motd("notice-off", None).contains("--update"));
+}
+
+#[test]
+fn version_flag_reports_the_package_version() {
+    let output = Command::new(env!("CARGO_BIN_EXE_ubuntu-motd"))
+        .arg("--version")
+        .output()
+        .unwrap();
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout).trim(),
+        format!("ubuntu-motd {}", env!("CARGO_PKG_VERSION"))
     );
 }

@@ -47,6 +47,20 @@ a first installation that fails part of the way is undone.
 
 Try it on a disposable machine first, and keep an SSH session open until a new login works.
 
+## Updates
+
+```bash
+ubuntu-motd --version
+ubuntu-motd --update      # downloads the latest release, checks it and replaces the binary
+```
+
+`--update` verifies the SHA-256 checksum and that the new binary runs before replacing the old
+one. Use `sudo` when the binary is in `/usr/local/bin`. Prebuilt binaries are for Linux x86_64.
+
+When a newer release exists, the MOTD ends with an "Update available" line. The latest version is
+asked from GitHub in the background at most once a day and cached in `~/.cache/modt`, so the login
+never waits for the network. Set `UBUNTU_MOTD_NO_UPDATE_CHECK=1` to turn the check and the line off.
+
 ## Configuration
 
 Each file in `~/.config/modt/config.d/` is a module, printed in file name order. Set
