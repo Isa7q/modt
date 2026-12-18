@@ -6,7 +6,8 @@ disk usage, configured with YAML files. The interface is in English or Brazilian
 ## Requirements
 
 - Linux and Rust 1.95 or newer.
-- A terminal with 24-bit color and a [Nerd Font](https://www.nerdfonts.com/) for the icons.
+- A terminal with 24-bit color and a [Nerd Font](https://www.nerdfonts.com/) for the icons
+  (version 3.4.0 or newer for the default disk bar; see `bar_style` below).
 - Optional: `pciutils` (GPU name), `docker` with permission for your user, `nvidia-smi`.
 
 GPUs: Intel (including Arc), AMD and NVIDIA. AMD, NVIDIA and Arc are covered by tests with
@@ -121,12 +122,17 @@ labels:
 
 ### Disk bar without a Nerd Font
 
-The default disk bar (`bar_style: nerd`) uses Nerd Font glyphs with rounded end caps. On a terminal
-without a Nerd Font, such as Termux with its default font, they show as `�` or empty boxes. Set
-`bar_style: plain` in `~/.config/modt/config.d/03-disk.yml` to draw the bar with ordinary
-box-drawing characters (`━` and `─`) that every monospace font has.
+The default disk bar (`bar_style: nerd`) uses the Nerd Font progress-bar glyphs (`U+EE00` to
+`U+EE05`) with end caps. Those glyphs were added in **Nerd Fonts 3.4.0 (April 2025)**. A Nerd Font
+older than that still shows every icon correctly, including the Docker ones, but draws this bar as
+`�` or empty boxes, and so does a terminal with no Nerd Font at all.
 
-The Docker panel icons also need a Nerd Font, and have no plain alternative yet.
+Either update the font, or set `bar_style: plain` in `~/.config/modt/config.d/03-disk.yml` to draw
+the bar with ordinary box-drawing characters (`━` and `─`) that every monospace font has. To check
+a terminal, print a bar piece next to an icon: `printf '\uee03\uee04\uee01\uee02  \uf008\n'`. If
+the icon shows and the bar does not, the font is older than 3.4.0.
+
+The Docker panel icons need a Nerd Font and have no plain alternative yet.
 
 ## Language
 

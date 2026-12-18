@@ -1,8 +1,8 @@
 enabled: true
 module_type: "disk"
-# Bar look. nerd (default): thick bar with end caps, needs a Nerd Font in the terminal.
-# plain: thin line made of ordinary box-drawing characters, for terminals without a Nerd Font
-# (for example Termux), where the nerd bar shows as question marks or boxes.
+# Bar look. nerd (default): thick bar with end caps, needs a Nerd Font 3.4.0 or newer (older
+# ones show every icon but draw this bar as question marks or boxes).
+# plain: thin line made of ordinary box-drawing characters, works with any font.
 # bar_style: nerd
 # Display names: any mount point containing the key is shown with the value.
 # labels:
