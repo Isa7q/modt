@@ -61,6 +61,45 @@ When a newer release exists, the MOTD ends with an "Update available" line. The 
 asked from GitHub in the background at most once a day and cached in `~/.cache/modt`, so the login
 never waits for the network. Set `UBUNTU_MOTD_NO_UPDATE_CHECK=1` to turn the check and the line off.
 
+## Clean screen when logging in over SSH (optional)
+
+The MOTD never clears the screen: it only prints. If you want the login to start on an empty
+terminal, that is done on the **client** (for example Termux on a phone), not on the server. Put
+this in the client's `~/.zshrc` or `~/.bashrc`, listing the host names exactly as you type them
+after `ssh` (they can be names from your `~/.ssh/config`):
+
+```sh
+SSH_CLEAR_HOSTS="myserver otherhost"
+
+ssh() {
+    # Only a plain `ssh HOST` typed on a terminal, with HOST listed above.
+    if [ $# -ne 1 ] || [ ! -t 0 ] || [ ! -t 1 ]; then
+        command ssh "$@"
+        return
+    fi
+    case " ${SSH_CLEAR_HOSTS:-} " in
+        *" $1 "*) ;;
+        *)
+            command ssh "$@"
+            return
+            ;;
+    esac
+    printf '\033[H\033[2J'
+    command ssh "$1"
+    _ssh_rc=$?
+    # 255 means ssh itself failed: keep its error message on screen.
+    [ "$_ssh_rc" -eq 255 ] || printf '\033[H\033[2J'
+    return "$_ssh_rc"
+}
+```
+
+It clears the screen before the login and again when you log out. Options, remote commands,
+other hosts, scripts and pipes are left alone. It needs no `clear` binary and was checked in bash,
+zsh and dash; it does not work in fish, which has a different syntax.
+
+If your screen is cleared before the SSH login and you did not set this up, look for a `clear` in
+the client's rc files: `grep -nE 'clear|ssh' ~/.zshrc ~/.bashrc ~/.ssh/config`.
+
 ## Configuration
 
 Each file in `~/.config/modt/config.d/` is a module, printed in file name order. Set
