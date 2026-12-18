@@ -61,6 +61,30 @@ When a newer release exists, the MOTD ends with an "Update available" line. The 
 asked from GitHub in the background at most once a day and cached in `~/.cache/modt`, so the login
 never waits for the network. Set `UBUNTU_MOTD_NO_UPDATE_CHECK=1` to turn the check and the line off.
 
+## Clean screen when logging in over SSH (optional)
+
+The MOTD never clears the screen: it only prints. If you want the login to start on an empty
+terminal, that is done on the **client** (for example Termux on a phone), not on the server. Put
+this in the client's `~/.zshrc` or `~/.bashrc`, replacing `myserver` with the host name from your
+`~/.ssh/config`:
+
+```bash
+ssh() {
+    # Only a plain `ssh myserver`; anything else (options, commands, other hosts) is left alone.
+    [[ $# -eq 1 && $1 == myserver ]] || { command ssh "$@"; return; }
+    clear
+    command ssh myserver
+    local rc=$?
+    # 255 means ssh itself failed: keep its error message on screen.
+    (( rc == 255 )) || clear
+    return $rc
+}
+```
+
+It clears the screen before the login and again when you log out. If your screen is cleared before
+the SSH login and you did not set this up, look for a `clear` in the client's rc files:
+`grep -nE 'clear|ssh' ~/.zshrc ~/.bashrc ~/.ssh/config`.
+
 ## Configuration
 
 Each file in `~/.config/modt/config.d/` is a module, printed in file name order. Set
