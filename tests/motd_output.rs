@@ -131,3 +131,20 @@ fn panel_labels_line_up() {
     assert!(columns.len() > 5, "{plain}");
     assert!(columns.iter().all(|&c| c == columns[0]), "{plain}");
 }
+
+#[test]
+fn disk_bar_uses_plain_unicode_glyphs() {
+    let out = run_motd("disk-bar", None);
+    let start = out.find("Disk Usage").expect("disk panel");
+    let panel = out[start..].split("\n\n").next().unwrap();
+    assert!(
+        panel.contains('━'),
+        "bar must use box-drawing glyphs: {panel}"
+    );
+    assert!(
+        panel
+            .chars()
+            .all(|c| !('\u{E000}'..='\u{F8FF}').contains(&c)),
+        "private-use glyphs need a Nerd Font and break on Termux: {panel}"
+    );
+}

@@ -85,16 +85,8 @@ pub fn print_disks(config: &ModuleConfig, resolver: &ColorResolver) {
         );
         println!("{}", line);
 
-        // Progress bar as wide as the line above:
-        // indent (2) + start (1) + 56 cells + end (1) = 60 columns
-        let bar_width = 56;
-        let progress = if total_bytes > 0 {
-            (used_bytes as f64 / total_bytes as f64 * bar_width as f64) as usize
-        } else {
-            0
-        };
-        let bar_fill: String = "".repeat(progress);
-        let bar_empty: String = "".repeat(bar_width - progress);
+        // Progress bar as wide as the line above: indent (2) + 58 cells = 60 columns
+        let (bar_fill, bar_empty) = usage_bar(used_bytes, total_bytes, 58);
 
         // Bar color by usage: warning from 75%, critical from 95%
         let percent = if total_bytes > 0 {
@@ -107,14 +99,40 @@ pub fn print_disks(config: &ModuleConfig, resolver: &ColorResolver) {
             75.. => resolver.get_color("barra_alerta"),
             _ => b_fill.clone(),
         };
-        println!("  {}{}{}{}", color, bar_fill, bar_empty, reset);
+        println!("  {}{}{}{}", color, bar_fill, bar_empty, reset);
     }
     println!();
+}
+
+/// Filled and empty parts of the usage bar. Plain box-drawing glyphs exist in
+/// every monospace font, so the bar also renders without a Nerd Font (Termux).
+fn usage_bar(used_bytes: u64, total_bytes: u64, width: usize) -> (String, String) {
+    let progress = if total_bytes > 0 {
+        ((used_bytes as f64 / total_bytes as f64 * width as f64) as usize).min(width)
+    } else {
+        0
+    };
+    ("━".repeat(progress), "─".repeat(width - progress))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn usage_bar_has_fixed_width_and_no_private_use_glyphs() {
+        for used in [0, 1, 50, 100] {
+            let (fill, empty) = usage_bar(used, 100, 58);
+            assert_eq!(fill.chars().count() + empty.chars().count(), 58);
+            assert!(
+                fill.chars()
+                    .chain(empty.chars())
+                    .all(|c| !('\u{E000}'..='\u{F8FF}').contains(&c))
+            );
+        }
+        assert_eq!(usage_bar(50, 100, 58).0.chars().count(), 29);
+        assert_eq!(usage_bar(0, 0, 58).0, "");
+    }
 
     #[test]
     fn hides_container_layers_but_keeps_real_disks() {
