@@ -148,21 +148,42 @@ fn panel_labels_line_up() {
     assert!(columns.iter().all(|&c| c == columns[0]), "{plain}");
 }
 
-#[test]
-fn disk_bar_uses_plain_unicode_glyphs() {
-    let out = run_motd("disk-bar", None);
+/// The disk panel of a run, from its title to the blank line after it.
+fn disk_panel(out: &str) -> &str {
     let start = out.find("Disk Usage").expect("disk panel");
-    let panel = out[start..].split("\n\n").next().unwrap();
+    out[start..].split("\n\n").next().unwrap()
+}
+
+fn has_private_use(text: &str) -> bool {
+    text.chars().any(|c| ('\u{E000}'..='\u{F8FF}').contains(&c))
+}
+
+#[test]
+fn disk_bar_is_the_nerd_font_one_by_default() {
+    let out = run_motd("disk-nerd", None);
+    let panel = disk_panel(&out);
+    assert!(has_private_use(panel), "{panel}");
     assert!(
-        panel.contains('━'),
-        "bar must use box-drawing glyphs: {panel}"
+        panel.contains('\u{ee03}') && panel.contains('\u{ee02}'),
+        "{panel}"
     );
-    assert!(
-        panel
-            .chars()
-            .all(|c| !('\u{E000}'..='\u{F8FF}').contains(&c)),
-        "private-use glyphs need a Nerd Font and break on Termux: {panel}"
-    );
+    assert!(!panel.contains('━'), "{panel}");
+}
+
+#[test]
+fn disk_bar_plain_style_needs_no_nerd_font() {
+    let yml = "enabled: true\nmodule_type: \"disk\"\nbar_style: plain\n";
+    let out = run_motd("disk-plain", Some(yml));
+    let panel = disk_panel(&out);
+    assert!(panel.contains('━'), "{panel}");
+    assert!(!has_private_use(panel), "{panel}");
+}
+
+#[test]
+fn disk_bar_invalid_style_falls_back_to_the_default() {
+    let yml = "enabled: true\nmodule_type: \"disk\"\nbar_style: fancy\n";
+    let out = run_motd("disk-invalid", Some(yml));
+    assert!(has_private_use(disk_panel(&out)));
 }
 
 fn now() -> u64 {

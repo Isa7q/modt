@@ -20,6 +20,7 @@ pub fn print_disks(config: &ModuleConfig, resolver: &ColorResolver) {
     let reset = resolver.get_color("reset");
 
     println!("\n{}{}:{}", p_color, tr("Disk Usage", "Discos"), reset);
+    let style = bar_style(config);
 
     let list = Disks::new_with_refreshed_list().ok();
     let disks = list.as_deref().unwrap_or_default();
@@ -85,8 +86,7 @@ pub fn print_disks(config: &ModuleConfig, resolver: &ColorResolver) {
         );
         println!("{}", line);
 
-        // Progress bar as wide as the line above: indent (2) + 58 cells = 60 columns
-        let (bar_fill, bar_empty) = usage_bar(used_bytes, total_bytes, 58);
+        let bar = usage_bar(style, used_bytes, total_bytes);
 
         // Bar color by usage: warning from 75%, critical from 95%
         let percent = if total_bytes > 0 {
@@ -99,39 +99,101 @@ pub fn print_disks(config: &ModuleConfig, resolver: &ColorResolver) {
             75.. => resolver.get_color("barra_alerta"),
             _ => b_fill.clone(),
         };
-        println!("  {}{}{}{}", color, bar_fill, bar_empty, reset);
+        println!("  {}{}{}", color, bar, reset);
     }
     println!();
 }
 
-/// Filled and empty parts of the usage bar. Plain box-drawing glyphs exist in
-/// every monospace font, so the bar also renders without a Nerd Font (Termux).
-fn usage_bar(used_bytes: u64, total_bytes: u64, width: usize) -> (String, String) {
+/// How the usage bar is drawn (`bar_style` in the disk module).
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum BarStyle {
+    /// Nerd Font progress-bar glyphs with end caps: the default look. They live in the Unicode
+    /// private-use area, so a terminal without a Nerd Font shows them as `�` or boxes.
+    Nerd,
+    /// Box-drawing characters that exist in every monospace font, for terminals without a Nerd Font.
+    Plain,
+}
+
+impl BarStyle {
+    /// (start cap, filled cell, empty cell, end cap, cells). Both styles are 60 columns wide with
+    /// the two-space indent, as wide as the text line above the bar.
+    fn parts(
+        self,
+    ) -> (
+        &'static str,
+        &'static str,
+        &'static str,
+        &'static str,
+        usize,
+    ) {
+        match self {
+            BarStyle::Nerd => ("\u{ee03}", "\u{ee04}", "\u{ee01}", "\u{ee02}", 56),
+            BarStyle::Plain => ("", "━", "─", "", 58),
+        }
+    }
+}
+
+/// `nerd` (default when unset) or `plain`; anything else is reported and treated as `nerd`.
+fn bar_style(config: &ModuleConfig) -> BarStyle {
+    match config.bar_style.as_deref().map(str::trim) {
+        None | Some("nerd") => BarStyle::Nerd,
+        Some("plain") => BarStyle::Plain,
+        Some(other) => {
+            eprintln!(
+                "{}: bar_style \"{other}\" {}",
+                tr("Invalid setting", "Configuração inválida"),
+                tr("(use nerd or plain)", "(use nerd ou plain)")
+            );
+            BarStyle::Nerd
+        }
+    }
+}
+
+fn usage_bar(style: BarStyle, used_bytes: u64, total_bytes: u64) -> String {
+    let (start, fill, empty, end, width) = style.parts();
     let progress = if total_bytes > 0 {
         ((used_bytes as f64 / total_bytes as f64 * width as f64) as usize).min(width)
     } else {
         0
     };
-    ("━".repeat(progress), "─".repeat(width - progress))
+    format!(
+        "{start}{}{}{end}",
+        fill.repeat(progress),
+        empty.repeat(width - progress)
+    )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn is_private_use(c: char) -> bool {
+        ('\u{E000}'..='\u{F8FF}').contains(&c)
+    }
+
     #[test]
-    fn usage_bar_has_fixed_width_and_no_private_use_glyphs() {
-        for used in [0, 1, 50, 100] {
-            let (fill, empty) = usage_bar(used, 100, 58);
-            assert_eq!(fill.chars().count() + empty.chars().count(), 58);
-            assert!(
-                fill.chars()
-                    .chain(empty.chars())
-                    .all(|c| !('\u{E000}'..='\u{F8FF}').contains(&c))
-            );
+    fn both_styles_are_60_columns_wide_with_the_indent() {
+        for style in [BarStyle::Nerd, BarStyle::Plain] {
+            for used in [0, 1, 50, 100] {
+                let bar = usage_bar(style, used, 100);
+                assert_eq!(bar.chars().count() + 2, 60, "{style:?} at {used}%");
+            }
+            // No total (an empty or virtual disk) is an empty bar, not a panic.
+            assert_eq!(usage_bar(style, 0, 0), usage_bar(style, 0, 100));
         }
-        assert_eq!(usage_bar(50, 100, 58).0.chars().count(), 29);
-        assert_eq!(usage_bar(0, 0, 58).0, "");
+    }
+
+    #[test]
+    fn nerd_is_the_original_look_and_plain_avoids_private_use_glyphs() {
+        let nerd = usage_bar(BarStyle::Nerd, 50, 100);
+        assert!(nerd.starts_with('\u{ee03}') && nerd.ends_with('\u{ee02}'));
+        assert_eq!(nerd.matches('\u{ee04}').count(), 28);
+        assert_eq!(nerd.matches('\u{ee01}').count(), 28);
+
+        let plain = usage_bar(BarStyle::Plain, 50, 100);
+        assert!(!plain.chars().any(is_private_use), "{plain}");
+        assert_eq!(plain.matches('━').count(), 29);
+        assert_eq!(plain.matches('─').count(), 29);
     }
 
     #[test]
