@@ -7,7 +7,7 @@ disk usage, configured with YAML files. The interface is in English or Brazilian
 
 - Linux and Rust 1.95 or newer.
 - A terminal with 24-bit color and a [Nerd Font](https://www.nerdfonts.com/) for the icons
-  (version 3.4.0 or newer for the default disk bar; see `bar_style` below).
+  (version 3.3.0 or newer for the default disk bar; see `bar_style` below).
 - Optional: `pciutils` (GPU name), `docker` with permission for your user, `nvidia-smi`.
 
 GPUs: Intel (including Arc), AMD and NVIDIA. AMD, NVIDIA and Arc are covered by tests with
@@ -122,15 +122,25 @@ labels:
 
 ### Disk bar without a Nerd Font
 
-The default disk bar (`bar_style: nerd`) uses the Nerd Font progress-bar glyphs (`U+EE00` to
-`U+EE05`) with end caps. Those glyphs were added in **Nerd Fonts 3.4.0 (April 2025)**. A Nerd Font
-older than that still shows every icon correctly, including the Docker ones, but draws this bar as
-`�` or empty boxes, and so does a terminal with no Nerd Font at all.
+The default disk bar (`bar_style: nerd`) uses the progress-bar glyphs `U+EE00` to `U+EE05`, with
+end caps. They are not specific to Nerd Fonts: Fira Code introduced them as a
+[convention](https://github.com/tonsky/FiraCode#progressbars) and some other fonts followed. Fonts
+known to have them:
+
+- Fira Code (checked in 6.2)
+- Nerd Fonts 3.3.0 (November 2024) or newer (checked in the font files: 3.2.1 has none of them,
+  3.3.0 has all twelve, `U+EE00` to `U+EE0B`)
+- Iosevka 11.2.0, JuliaMono 0.045 and SFMono Square 3.4.0 or newer (from the Fira Code list, not
+  checked here)
+
+A font without them, including a Nerd Font older than 3.3.0, still shows every icon correctly,
+including the Docker ones, but draws this bar as `�` or empty boxes. A program cannot ask the
+terminal whether the font has them.
 
 Either update the font, or set `bar_style: plain` in `~/.config/modt/config.d/03-disk.yml` to draw
 the bar with ordinary box-drawing characters (`━` and `─`) that every monospace font has. To check
 a terminal, print a bar piece next to an icon: `printf '\uee03\uee04\uee01\uee02  \uf008\n'`. If
-the icon shows and the bar does not, the font is older than 3.4.0.
+the icon shows and the bar does not, the font lacks the progress-bar glyphs.
 
 The Docker panel icons need a Nerd Font and have no plain alternative yet.
 
