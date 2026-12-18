@@ -108,15 +108,25 @@ Each file in `~/.config/modt/config.d/` is a module, printed in file name order.
 | Module | Options |
 |---|---|
 | `docker` | `hide_stopped`, `main` (containers to list first), `apps` (name fragment → category) |
-| `disk` | `labels` (mount point fragment → name shown) |
+| `disk` | `labels` (mount point fragment → name shown), `bar_style` (`nerd` or `plain`) |
 | `logo` | `text` |
 
 ```yaml
 module_type: "disk"
 enabled: true
+bar_style: nerd   # or plain
 labels:
   /mnt/data: Data
 ```
+
+### Disk bar without a Nerd Font
+
+The default disk bar (`bar_style: nerd`) uses Nerd Font glyphs with rounded end caps. On a terminal
+without a Nerd Font, such as Termux with its default font, they show as `�` or empty boxes. Set
+`bar_style: plain` in `~/.config/modt/config.d/03-disk.yml` to draw the bar with ordinary
+box-drawing characters (`━` and `─`) that every monospace font has.
+
+The Docker panel icons also need a Nerd Font, and have no plain alternative yet.
 
 ## Language
 

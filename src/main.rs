@@ -31,6 +31,8 @@ struct ModuleConfig {
     hide_stopped: Option<bool>,
     /// Disk module: mount point fragment -> name shown.
     labels: Option<BTreeMap<String, String>>,
+    /// Disk module: `nerd` (default) or `plain`, for terminals without a Nerd Font.
+    bar_style: Option<String>,
     /// Docker module: main containers, most relevant first.
     main: Option<Vec<String>>,
     /// Docker module: name fragment -> category, for containers the program does not know.
