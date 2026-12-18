@@ -1,5 +1,10 @@
 enabled: true
 module_type: "disk"
+# Bar look. nerd (default): thick bar with end caps, needs a font with the progress-bar glyphs
+# U+EE00..EE05 (Nerd Fonts 3.3.0+, Fira Code, Iosevka...); older fonts show every icon but draw
+# this bar as question marks or boxes.
+# plain: thin line made of ordinary box-drawing characters, works with any font.
+# bar_style: nerd
 # Display names: any mount point containing the key is shown with the value.
 # labels:
 #   /mnt/data: Data

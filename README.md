@@ -11,11 +11,34 @@ is the container's own.
 ## Requirements
 
 - Linux and Rust 1.95 or newer.
-- A terminal with 24-bit color and a [Nerd Font](https://www.nerdfonts.com/) for the icons.
+- A terminal with 24-bit color and a [Nerd Font](https://www.nerdfonts.com/font-downloads) 3.3.0 or
+  newer for the icons and the disk bar (see [Fonts](#fonts)).
 - Optional: `pciutils` (GPU name), `docker` with permission for your user, `nvidia-smi`.
 
 GPUs: Intel (including Arc), AMD and NVIDIA. AMD, NVIDIA and Arc are covered by tests with
 simulated data only.
+
+## Fonts
+
+The Docker icons and the default disk bar are drawn with private-use glyphs, so the terminal's font
+must have them. ubuntu-motd does not install or bundle any font: download one from the official
+source, install it and select it in your terminal.
+
+- **A full Nerd Font, version 3.3.0 or newer** (recommended): pick any family on the
+  [Nerd Fonts download page](https://www.nerdfonts.com/font-downloads), or take the files from the
+  [latest release](https://github.com/ryanoasis/nerd-fonts/releases/latest). It has both the icons
+  and the bar.
+- **Keep your current font and add only the symbols**, in a terminal that supports fallback fonts
+  (most Linux terminals, Windows Terminal, kitty, WezTerm...): install
+  [`NerdFontsSymbolsOnly.zip`](https://github.com/ryanoasis/nerd-fonts/releases/latest/download/NerdFontsSymbolsOnly.zip)
+  next to it.
+- **[Fira Code](https://github.com/tonsky/FiraCode#progressbars)** has the bar glyphs, but not the
+  Docker icons, which still need a Nerd Font.
+- **Termux** takes a single font file: copy a full Nerd Font `.ttf` to `~/.termux/font.ttf` and run
+  `termux-reload-settings`.
+
+No font change at all: set `bar_style: plain` (see [Configuration](#configuration)) for a bar that
+works with any font. The Docker icons have no plain alternative yet.
 
 ## Install
 
@@ -113,15 +136,40 @@ Each file in `~/.config/modt/config.d/` is a module, printed in file name order.
 | Module | Options |
 |---|---|
 | `docker` | `hide_stopped`, `main` (containers to list first), `apps` (name fragment → category) |
-| `disk` | `labels` (mount point fragment → name shown) |
+| `disk` | `labels` (mount point fragment → name shown), `bar_style` (`nerd` or `plain`) |
 | `logo` | `text` |
 
 ```yaml
 module_type: "disk"
 enabled: true
+bar_style: nerd   # or plain
 labels:
   /mnt/data: Data
 ```
+
+### Disk bar without a Nerd Font
+
+The default disk bar (`bar_style: nerd`) uses the progress-bar glyphs `U+EE00` to `U+EE05`, with
+end caps. They are not specific to Nerd Fonts: Fira Code introduced them as a
+[convention](https://github.com/tonsky/FiraCode#progressbars) and some other fonts followed. Fonts
+known to have them:
+
+- Fira Code (checked in 6.2)
+- Nerd Fonts 3.3.0 (November 2024) or newer (checked in the font files: 3.2.1 has none of them,
+  3.3.0 has all twelve, `U+EE00` to `U+EE0B`)
+- Iosevka 11.2.0, JuliaMono 0.045 and SFMono Square 3.4.0 or newer (from the Fira Code list, not
+  checked here)
+
+A font without them, including a Nerd Font older than 3.3.0, still shows every icon correctly,
+including the Docker ones, but draws this bar as `�` or empty boxes. A program cannot ask the
+terminal whether the font has them.
+
+Either update the font, or set `bar_style: plain` in `~/.config/modt/config.d/03-disk.yml` to draw
+the bar with ordinary box-drawing characters (`━` and `─`) that every monospace font has. To check
+a terminal, print a bar piece next to an icon: `printf '\uee03\uee04\uee01\uee02  \uf008\n'`. If
+the icon shows and the bar does not, the font lacks the progress-bar glyphs.
+
+The Docker panel icons need a Nerd Font and have no plain alternative yet.
 
 ## Language
 
