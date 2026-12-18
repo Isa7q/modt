@@ -8,6 +8,7 @@ mod install;
 mod lang;
 mod logo;
 mod system;
+mod update;
 
 use crate::color::ColorResolver;
 use crate::disk::print_disks;
@@ -104,6 +105,14 @@ fn print_motd(theme: &str) {
             _ => {}
         }
     }
+
+    if let Some(notice) = update::notice() {
+        println!(
+            "{}{notice}{}\n",
+            color_resolver.get_color("barra_alerta"),
+            color_resolver.get_color("reset")
+        );
+    }
 }
 
 fn is_root() -> bool {
@@ -177,7 +186,7 @@ fn system_command(install: bool, assume_yes: bool) -> std::io::Result<()> {
 
 fn usage() -> String {
     format!(
-        "{}: ubuntu-motd [--themes | --theme NAME | --init-config | --install [--yes] | --uninstall [--yes]]",
+        "{}: ubuntu-motd [--themes | --theme NAME | --init-config | --install [--yes] | --uninstall [--yes] | --update | --version]",
         tr("usage", "uso")
     )
 }
@@ -196,6 +205,13 @@ fn main() -> ExitCode {
         }
         Some("--theme") if args.len() > 1 => {
             print_motd(&args[1]);
+            Ok(())
+        }
+        Some("--update") => update::update(),
+        // Run in the background by the MOTD itself to refresh the cached latest version.
+        Some("--check-update") => update::refresh_cache(),
+        Some("-V" | "--version") => {
+            println!("ubuntu-motd {}", update::CURRENT);
             Ok(())
         }
         Some("--install") => system_command(true, assume_yes),
