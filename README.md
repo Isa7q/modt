@@ -6,12 +6,34 @@ disk usage, configured with YAML files. The interface is in English or Brazilian
 ## Requirements
 
 - Linux and Rust 1.95 or newer.
-- A terminal with 24-bit color and a [Nerd Font](https://www.nerdfonts.com/) for the icons
-  (version 3.3.0 or newer for the default disk bar; see `bar_style` below).
+- A terminal with 24-bit color and a [Nerd Font](https://www.nerdfonts.com/font-downloads) 3.3.0 or
+  newer for the icons and the disk bar (see [Fonts](#fonts)).
 - Optional: `pciutils` (GPU name), `docker` with permission for your user, `nvidia-smi`.
 
 GPUs: Intel (including Arc), AMD and NVIDIA. AMD, NVIDIA and Arc are covered by tests with
 simulated data only.
+
+## Fonts
+
+The Docker icons and the default disk bar are drawn with private-use glyphs, so the terminal's font
+must have them. ubuntu-motd does not install or bundle any font: download one from the official
+source, install it and select it in your terminal.
+
+- **A full Nerd Font, version 3.3.0 or newer** (recommended): pick any family on the
+  [Nerd Fonts download page](https://www.nerdfonts.com/font-downloads), or take the files from the
+  [latest release](https://github.com/ryanoasis/nerd-fonts/releases/latest). It has both the icons
+  and the bar.
+- **Keep your current font and add only the symbols**, in a terminal that supports fallback fonts
+  (most Linux terminals, Windows Terminal, kitty, WezTerm...): install
+  [`NerdFontsSymbolsOnly.zip`](https://github.com/ryanoasis/nerd-fonts/releases/latest/download/NerdFontsSymbolsOnly.zip)
+  next to it.
+- **[Fira Code](https://github.com/tonsky/FiraCode#progressbars)** has the bar glyphs, but not the
+  Docker icons, which still need a Nerd Font.
+- **Termux** takes a single font file: copy a full Nerd Font `.ttf` to `~/.termux/font.ttf` and run
+  `termux-reload-settings`.
+
+No font change at all: set `bar_style: plain` (see [Configuration](#configuration)) for a bar that
+works with any font. The Docker icons have no plain alternative yet.
 
 ## Install
 
