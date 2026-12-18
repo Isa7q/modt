@@ -3,6 +3,11 @@
 A small Rust message of the day for Linux: system information, temperature, a Docker panel and
 disk usage, configured with YAML files. The interface is in English or Brazilian Portuguese.
 
+![ubuntu-motd with the catppuccin-mocha theme](docs/motd.png)
+
+The picture uses mock data (see [`scripts/screenshots.sh`](scripts/screenshots.sh)); the disk line
+is the container's own.
+
 ## Requirements
 
 - Linux and Rust 1.95 or newer.
