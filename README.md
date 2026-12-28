@@ -42,11 +42,22 @@ works with any font. The Docker icons have no plain alternative yet.
 
 ## Install
 
-Linux x86_64, prebuilt binary, no root needed:
+Linux x86_64, prebuilt binary:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Isa7q/modt/main/install.sh | sh
 ```
+
+It puts the binary in `~/.local/bin` and then asks whether to also use it as the login MOTD, which
+needs `sudo` (see [below](#install-as-the-login-motd-debianubuntu)). To choose without being asked:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Isa7q/modt/main/install.sh | sh -s -- --user    # no root
+curl -fsSL https://raw.githubusercontent.com/Isa7q/modt/main/install.sh | sh -s -- --system  # login MOTD
+```
+
+Without a terminal it installs for the user only; there, `--system` also needs `--yes`. To upgrade
+a login MOTD to a new release, run the `--system` command again.
 
 ## Build from source
 
