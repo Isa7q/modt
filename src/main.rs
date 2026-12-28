@@ -5,6 +5,7 @@ mod disk;
 mod docker;
 mod gpu;
 mod install;
+mod landscape;
 mod lang;
 mod logo;
 mod system;

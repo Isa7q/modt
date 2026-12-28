@@ -2,6 +2,7 @@
 //!
 //! Every change is recorded in a manifest under `var/backups/ubuntu-motd` before it happens.
 
+use crate::landscape;
 use crate::lang::tr;
 use std::fs;
 use std::io::{self, Write};
@@ -79,16 +80,36 @@ fn recorded(layout: &Layout, path: &str) -> bool {
 /// Appends one `action<TAB>path<TAB>value` line, keeping only the first record of each path
 /// so that a second install does not overwrite the original state.
 fn record(layout: &Layout, action: &str, path: &str, value: &str) -> io::Result<()> {
-    let manifest = layout.path(BACKUP).join("manifest");
-    fs::create_dir_all(layout.path(BACKUP))?;
     if recorded(layout, path) {
         return Ok(());
     }
+    append(layout, action, path, value)
+}
+
+fn append(layout: &Layout, action: &str, path: &str, value: &str) -> io::Result<()> {
+    let manifest = layout.path(BACKUP).join("manifest");
+    fs::create_dir_all(layout.path(BACKUP))?;
     let mut file = fs::OpenOptions::new()
         .create(true)
         .append(true)
         .open(manifest)?;
     writeln!(file, "{action}\t{path}\t{value}")
+}
+
+/// Removes a symlink, recording where it pointed.
+fn unlink(layout: &Layout, path: &str) -> io::Result<()> {
+    let link = layout.path(path);
+    let destination = fs::read_link(&link)?;
+    let destination = destination
+        .to_str()
+        .ok_or_else(|| error(format!("{path}: {}", tr("invalid link", "link inválido"))))?;
+    // Checked by action: older installs recorded a `chmod` for this same path.
+    let manifest = fs::read_to_string(layout.path(BACKUP).join("manifest")).unwrap_or_default();
+    let prefix = format!("link\t{path}\t");
+    if !manifest.lines().any(|l| l.starts_with(&prefix)) {
+        append(layout, "link", path, destination)?;
+    }
+    fs::remove_file(link)
 }
 
 /// Saves a copy of a file that is about to be edited.
@@ -143,14 +164,16 @@ pub fn plan(user: &str) -> String {
     let en = format!(
         "Changes for user '{user}' (copies in /{BACKUP}):\n\
          - install /{BINARY} and /{SCRIPT}\n\
-         - disable the other scripts in /{MOTD_DIR} (chmod -x)\n\
+         - disable the other scripts in /{MOTD_DIR} (chmod -x; links are removed)\n\
+         - tell landscape-common, if present, not to display sysinfo\n\
          - empty /{MOTD} and turn off motd-news\n\
          - create /{SSHD} (PrintMotd no, PrintLastLog no) and reload SSH"
     );
     let pt_br = format!(
         "Mudanças para o usuário '{user}' (cópias em /{BACKUP}):\n\
          - instalar /{BINARY} e /{SCRIPT}\n\
-         - desativar os outros scripts de /{MOTD_DIR} (chmod -x)\n\
+         - desativar os outros scripts de /{MOTD_DIR} (chmod -x; links são removidos)\n\
+         - configurar o landscape-common, se houver, para não exibir o sysinfo\n\
          - esvaziar /{MOTD} e desativar o motd-news\n\
          - criar /{SSHD} (PrintMotd no, PrintLastLog no) e recarregar o SSH"
     );
@@ -199,11 +222,30 @@ fn apply(layout: &Layout, user: &str, binary: &Path) -> io::Result<()> {
         if relative == SCRIPT || !path.is_file() {
             continue;
         }
+        if path.is_symlink() {
+            if landscape::runs_at_login(&name) {
+                unlink(layout, &relative)?;
+            }
+            continue;
+        }
         let mode = mode_of(&path)?;
         if mode & 0o111 != 0 {
             record(layout, "chmod", &relative, &format!("{mode:o}"))?;
             set_mode(&path, mode & !0o111)?;
         }
+    }
+
+    let profile = layout.path(landscape::PROFILE_LINK);
+    if profile.is_symlink() && profile.is_file() {
+        unlink(layout, landscape::PROFILE_LINK)?;
+    }
+    if layout.live()
+        && let Some(choice) = landscape::choice()
+        && choice != landscape::HIDDEN
+    {
+        // Recorded only once set: undoing a failed set would fail too and stop the rollback.
+        landscape::set_choice(landscape::HIDDEN)?;
+        record(layout, "debconf", landscape::QUESTION, &choice)?;
     }
 
     let motd = layout.path(MOTD);
@@ -265,6 +307,8 @@ pub fn uninstall(layout: &Layout) -> io::Result<()> {
                 let mode = u32::from_str_radix(value, 8).map_err(|e| error(e.to_string()))?;
                 set_mode(&target, mode)?;
             }
+            "link" => landscape::restore_link(&target, value)?,
+            "debconf" if layout.live() => landscape::set_choice(value)?,
             _ => {}
         }
     }
@@ -273,76 +317,5 @@ pub fn uninstall(layout: &Layout) -> io::Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn fake_system(test: &str) -> Layout {
-        let root = std::env::temp_dir().join(format!("motd-{test}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
-        for dir in [MOTD_DIR, SSHD_DIR, "etc/default"] {
-            fs::create_dir_all(root.join(dir)).unwrap();
-        }
-        let layout = Layout { root };
-        fs::write(layout.path("etc/update-motd.d/10-help-text"), "help").unwrap();
-        set_mode(&layout.path("etc/update-motd.d/10-help-text"), 0o755).unwrap();
-        fs::write(layout.path(MOTD), "welcome\n").unwrap();
-        fs::write(layout.path(NEWS), "ENABLED=1\n").unwrap();
-        fs::write(layout.path("binary"), "new build").unwrap();
-        layout
-    }
-
-    #[test]
-    fn install_twice_then_uninstall_restores_the_system() {
-        let layout = fake_system("roundtrip");
-        install(&layout, "alice", &layout.path("binary")).unwrap();
-        install(&layout, "alice", &layout.path("binary")).unwrap();
-
-        let script = fs::read_to_string(layout.path(SCRIPT)).unwrap();
-        assert!(script.contains("sudo -u alice -H /usr/local/bin/ubuntu-motd"));
-        assert_eq!(
-            mode_of(&layout.path("etc/update-motd.d/10-help-text")).unwrap(),
-            0o644
-        );
-        assert_eq!(fs::read_to_string(layout.path(MOTD)).unwrap(), "");
-
-        uninstall(&layout).unwrap();
-        assert_eq!(
-            mode_of(&layout.path("etc/update-motd.d/10-help-text")).unwrap(),
-            0o755
-        );
-        assert_eq!(fs::read_to_string(layout.path(MOTD)).unwrap(), "welcome\n");
-        assert_eq!(
-            fs::read_to_string(layout.path(NEWS)).unwrap(),
-            "ENABLED=1\n"
-        );
-        for path in [BINARY, SCRIPT, SSHD, BACKUP] {
-            assert!(!layout.path(path).exists(), "{path} left behind");
-        }
-        fs::remove_dir_all(&layout.root).unwrap();
-    }
-
-    #[test]
-    fn a_failed_install_is_undone() {
-        let layout = fake_system("rollback");
-        // A directory where the SSH drop-in goes makes the last step fail.
-        fs::create_dir_all(layout.path(SSHD)).unwrap();
-
-        assert!(install(&layout, "alice", &layout.path("binary")).is_err());
-
-        let help = layout.path("etc/update-motd.d/10-help-text");
-        assert_eq!(mode_of(&help).unwrap(), 0o755);
-        assert_eq!(fs::read_to_string(layout.path(MOTD)).unwrap(), "welcome\n");
-        for path in [BINARY, SCRIPT, BACKUP] {
-            assert!(!layout.path(path).exists(), "{path} left behind");
-        }
-        fs::remove_dir_all(&layout.root).unwrap();
-    }
-
-    #[test]
-    fn rejects_unsafe_user_names() {
-        for name in ["root", "", "a; rm -rf /", "../x", "Alice", "a b", "-u"] {
-            assert!(!valid_user(name), "{name:?} accepted");
-        }
-        assert!(valid_user("alice_2-x"));
-    }
-}
+#[path = "install_test.rs"]
+mod tests;
