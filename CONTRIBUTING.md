@@ -17,7 +17,7 @@ cargo test --locked
 - Code, comments and documentation are in English. Text shown to users goes through
   `tr("English", "Português")` (`src/lang.rs`), so both languages are written together.
 - Keep machine-specific names out of the code and the default configuration.
-- Installer changes (`src/install.rs`) must stay reversible by `--uninstall`. Try them on a
+- Installer changes (`src/install.rs`, `src/landscape.rs`) must stay reversible by `--uninstall`. Try them on a
   disposable machine or container.
 - Ask in an issue before adding a dependency.
 
@@ -37,7 +37,11 @@ the output of `lspci -nn` for the display device and the GPU line printed by the
 | `src/gpu.rs` | GPU detection |
 | `src/command.rs` | external commands with a time limit |
 | `src/color.rs`, `themes/` | themes; a new one is a `.yml` file plus its name in `BUILT_IN` |
-| `src/install.rs` | install and uninstall |
+| `src/install.rs`, `src/install_test.rs` | install and uninstall, and their tests |
+| `src/landscape.rs` | symlinked MOTD scripts and the landscape sysinfo setting |
+| `src/update.rs` | `--update` and the new release notice |
+| `src/config.rs`, `src/lang.rs`, `src/logo.rs` | configuration, translations, logo module |
+| `install.sh` | one-command download and install |
 | `.config/modt/` | default configuration, built into the binary |
 
 ## License

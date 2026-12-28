@@ -10,7 +10,7 @@ is the container's own.
 
 ## Requirements
 
-- Linux and Rust 1.95 or newer.
+- Linux. Rust 1.95 or newer only to build from source.
 - A terminal with 24-bit color and a [Nerd Font](https://www.nerdfonts.com/font-downloads) 3.3.0 or
   newer for the icons and the disk bar (see [Fonts](#fonts)).
 - Optional: `pciutils` (GPU name), `docker` with permission for your user, `nvidia-smi`.
