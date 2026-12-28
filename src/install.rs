@@ -243,8 +243,9 @@ fn apply(layout: &Layout, user: &str, binary: &Path) -> io::Result<()> {
         && let Some(choice) = landscape::choice()
         && choice != landscape::HIDDEN
     {
-        record(layout, "debconf", landscape::QUESTION, &choice)?;
+        // Recorded only once set: undoing a failed set would fail too and stop the rollback.
         landscape::set_choice(landscape::HIDDEN)?;
+        record(layout, "debconf", landscape::QUESTION, &choice)?;
     }
 
     let motd = layout.path(MOTD);

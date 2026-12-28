@@ -14,10 +14,28 @@ pub const HIDDEN: &str = "Do not display sysinfo on login";
 /// Link used by the "Run sysinfo on every login" choice.
 pub const PROFILE_LINK: &str = "etc/profile.d/50-landscape-sysinfo.sh";
 
-/// Whether `run-parts` executes a file with this name.
+/// Whether `run-parts --lsbsysinit`, as called by `pam_motd`, executes a file with this name.
 pub fn runs_at_login(name: &str) -> bool {
-    name.bytes()
-        .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+    let plain = |b: u8| b.is_ascii_alphanumeric() || b == b'_' || b == b'-';
+    if name.bytes().all(plain) {
+        return true;
+    }
+    // Dotted names run only in the hierarchical form (`my.org-info`), minus dpkg leftovers.
+    let leftover = [".dpkg-old", ".dpkg-dist", ".dpkg-new", ".dpkg-tmp"]
+        .iter()
+        .any(|suffix| name.ends_with(suffix));
+    let lower = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit();
+    let segments: Vec<&str> = name.strip_prefix('_').unwrap_or(name).split('-').collect();
+    let Some((last, parents)) = segments.split_last() else {
+        return false;
+    };
+    !leftover
+        && !parents.is_empty()
+        && parents
+            .iter()
+            .all(|s| !s.is_empty() && s.bytes().all(|b| lower(b) || b == b'_' || b == b'.'))
+        && !last.is_empty()
+        && last.bytes().all(lower)
 }
 
 /// Recreates a removed link, unless something is there already or its destination is gone.
@@ -81,5 +99,7 @@ mod tests {
     fn knows_which_names_run_at_login() {
         assert!(runs_at_login("50-landscape-sysinfo"));
         assert!(!runs_at_login("50-landscape-sysinfo.disabled"));
+        assert!(runs_at_login("60-my.org-info"));
+        assert!(!runs_at_login("60-my.org-info.dpkg-old"));
     }
 }
