@@ -4,6 +4,7 @@ use crate::ModuleConfig;
 use crate::color::ColorResolver;
 use crate::command::{LIMIT, output_within};
 use crate::lang::tr;
+use crate::term::{self, DEFAULT_WIDTH};
 use std::collections::BTreeMap;
 
 const WIDTH: usize = 56;
@@ -11,6 +12,34 @@ const COLUMNS: usize = 3;
 const NAME_WIDTH: usize = 16;
 const SHOWN: usize = 15;
 const OTHER: usize = 6;
+
+#[derive(Debug, PartialEq)]
+struct DockerLayout {
+    bar_width: usize,
+    chart_bar_width: usize,
+    columns: usize,
+    name_width: usize,
+    compact_status: bool,
+}
+
+fn layout_for(max_width: usize) -> DockerLayout {
+    let target = max_width.min(DEFAULT_WIDTH);
+    let bar_width = target.saturating_sub(2).clamp(1, WIDTH);
+    let chart_bar_width = target.saturating_sub(20).clamp(4, 36);
+    let columns = (target.saturating_sub(2) / (NAME_WIDTH + 3)).clamp(1, COLUMNS);
+    let name_width = if columns == 1 {
+        target.saturating_sub(4).clamp(1, NAME_WIDTH)
+    } else {
+        NAME_WIDTH
+    };
+    DockerLayout {
+        bar_width,
+        chart_bar_width,
+        columns,
+        name_width,
+        compact_status: target < 48,
+    }
+}
 
 /// Category key (used in `apps`), icon (Nerd Font) and theme color.
 const CATEGORIES: [(&str, &str, &str); 7] = [
@@ -185,17 +214,21 @@ pub fn print_docker(config: &ModuleConfig, resolver: &ColorResolver) {
         resolver.get_color("critical"),
     );
 
-    let healthy_cells = (running - unhealthy) * WIDTH / total;
-    let unhealthy_cells = (unhealthy * WIDTH).div_ceil(total);
-    let stopped_cells = WIDTH.saturating_sub(healthy_cells + unhealthy_cells);
+    let layout = layout_for(term::width());
+    let healthy_cells = (running - unhealthy) * layout.bar_width / total;
+    let unhealthy_cells = (unhealthy * layout.bar_width).div_ceil(total);
+    let stopped_cells = layout
+        .bar_width
+        .saturating_sub(healthy_cells + unhealthy_cells);
     println!(
         "  {green}{}{yellow}{}{red}{}{reset}",
         "█".repeat(healthy_cells),
         "█".repeat(unhealthy_cells),
         "█".repeat(stopped_cells),
     );
+    let gap = if layout.compact_status { " " } else { "   " };
     println!(
-        "  {green}●{text} {running} {}   {yellow}●{text} {unhealthy} {}   {red}●{text} {stopped} {}{reset}\n",
+        "  {green}●{text} {running} {}{gap}{yellow}●{text} {unhealthy} {}{gap}{red}●{text} {stopped} {}{reset}\n",
         tr("running", "ativos"),
         tr("unhealthy", "com problema"),
         tr("stopped", "parados")
@@ -209,7 +242,7 @@ pub fn print_docker(config: &ModuleConfig, resolver: &ColorResolver) {
         if count == 0 {
             continue;
         }
-        let cells = (count * 36 / largest).max(1);
+        let cells = (count * layout.chart_bar_width / largest).max(1);
         let label = label(key);
         println!(
             "  {}{icon}  {text}{label:<11}{}{} {text}{count}{reset}",
@@ -226,7 +259,8 @@ pub fn print_docker(config: &ModuleConfig, resolver: &ColorResolver) {
     visible.sort_by_key(|c| (!c.unhealthy, rank(&c.name, &main)));
     visible.truncate(SHOWN);
     let others = running.saturating_sub(visible.iter().filter(|c| c.running).count());
-    for row in visible.chunks(COLUMNS) {
+    let name_width = layout.name_width;
+    for row in visible.chunks(layout.columns) {
         let mut line = String::from("  ");
         for c in row {
             let color = if !c.running {
@@ -236,8 +270,8 @@ pub fn print_docker(config: &ModuleConfig, resolver: &ColorResolver) {
             } else {
                 resolver.get_color(CATEGORIES[c.category].2)
             };
-            let name: String = c.name.chars().take(NAME_WIDTH).collect();
-            line.push_str(&format!("{color}{} {text}{name:<NAME_WIDTH$} ", c.icon));
+            let name: String = c.name.chars().take(name_width).collect();
+            line.push_str(&format!("{color}{} {text}{name:<name_width$} ", c.icon));
         }
         println!("{}{reset}", line.trim_end());
     }
@@ -274,5 +308,26 @@ mod tests {
         assert_eq!(found.len(), 2);
         assert!(found[0].running && found[0].unhealthy);
         assert!(!found[1].running);
+    }
+
+    #[test]
+    fn layout_adapts_to_narrow_terminals() {
+        let wide = layout_for(120);
+        assert_eq!(wide.bar_width, WIDTH);
+        assert_eq!(wide.chart_bar_width, 36);
+        assert_eq!(wide.columns, 3);
+        assert_eq!(wide.name_width, NAME_WIDTH);
+        assert!(!wide.compact_status);
+
+        let split = layout_for(45);
+        assert_eq!(split.bar_width, 43);
+        assert_eq!(split.chart_bar_width, 25);
+        assert_eq!(split.columns, 2);
+        assert!(split.compact_status);
+
+        let tiny = layout_for(30);
+        assert_eq!(tiny.bar_width, 28);
+        assert_eq!(tiny.columns, 1);
+        assert_eq!(tiny.name_width, 16);
     }
 }
