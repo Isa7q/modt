@@ -1,2 +1,4 @@
 # Built-in themes: `ubuntu-motd --themes`. Your own go in themes/<name>.yml.
 theme: catppuccin-mocha
+# Maximum panel width in columns (default: 60). Set to 0 for no cap (full terminal width).
+# max_width: 60
