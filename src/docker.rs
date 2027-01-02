@@ -4,9 +4,11 @@ use crate::ModuleConfig;
 use crate::color::ColorResolver;
 use crate::command::{LIMIT, output_within};
 use crate::lang::tr;
-use crate::term;
+use crate::term::{self, DEFAULT_WIDTH};
 use std::collections::BTreeMap;
 
+const WIDTH: usize = 56;
+const COLUMNS: usize = 3;
 const NAME_WIDTH: usize = 16;
 const SHOWN: usize = 15;
 const OTHER: usize = 6;
@@ -21,11 +23,12 @@ struct DockerLayout {
 }
 
 fn layout_for(max_width: usize) -> DockerLayout {
-    let bar_width = max_width.saturating_sub(4).max(1);
-    let chart_bar_width = max_width.saturating_sub(24).max(4);
-    let columns = (max_width.saturating_sub(2) / (NAME_WIDTH + 3)).max(1);
+    let target = max_width.min(DEFAULT_WIDTH);
+    let bar_width = target.saturating_sub(2).clamp(1, WIDTH);
+    let chart_bar_width = target.saturating_sub(20).clamp(4, 36);
+    let columns = (target.saturating_sub(2) / (NAME_WIDTH + 3)).clamp(1, COLUMNS);
     let name_width = if columns == 1 {
-        max_width.saturating_sub(4).clamp(1, NAME_WIDTH)
+        target.saturating_sub(4).clamp(1, NAME_WIDTH)
     } else {
         NAME_WIDTH
     };
@@ -34,7 +37,7 @@ fn layout_for(max_width: usize) -> DockerLayout {
         chart_bar_width,
         columns,
         name_width,
-        compact_status: max_width < 48,
+        compact_status: target < 48,
     }
 }
 
@@ -211,7 +214,7 @@ pub fn print_docker(config: &ModuleConfig, resolver: &ColorResolver) {
         resolver.get_color("critical"),
     );
 
-    let layout = layout_for(term::render_width());
+    let layout = layout_for(term::width());
     let healthy_cells = (running - unhealthy) * layout.bar_width / total;
     let unhealthy_cells = (unhealthy * layout.bar_width).div_ceil(total);
     let stopped_cells = layout
@@ -308,29 +311,22 @@ mod tests {
     }
 
     #[test]
-    fn layout_adapts_to_narrow_and_wide_terminals() {
-        let default = layout_for(60);
-        assert_eq!(default.bar_width, 56);
-        assert_eq!(default.chart_bar_width, 36);
-        assert_eq!(default.columns, 3);
-        assert_eq!(default.name_width, NAME_WIDTH);
-        assert!(!default.compact_status);
-
+    fn layout_adapts_to_narrow_terminals() {
         let wide = layout_for(120);
-        assert_eq!(wide.bar_width, 116);
-        assert_eq!(wide.chart_bar_width, 96);
-        assert_eq!(wide.columns, 6);
+        assert_eq!(wide.bar_width, WIDTH);
+        assert_eq!(wide.chart_bar_width, 36);
+        assert_eq!(wide.columns, 3);
         assert_eq!(wide.name_width, NAME_WIDTH);
         assert!(!wide.compact_status);
 
         let split = layout_for(45);
-        assert_eq!(split.bar_width, 41);
-        assert_eq!(split.chart_bar_width, 21);
+        assert_eq!(split.bar_width, 43);
+        assert_eq!(split.chart_bar_width, 25);
         assert_eq!(split.columns, 2);
         assert!(split.compact_status);
 
         let tiny = layout_for(30);
-        assert_eq!(tiny.bar_width, 26);
+        assert_eq!(tiny.bar_width, 28);
         assert_eq!(tiny.columns, 1);
         assert_eq!(tiny.name_width, 16);
     }
