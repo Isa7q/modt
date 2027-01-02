@@ -11,7 +11,6 @@ mod logo;
 mod system;
 mod term;
 mod update;
-mod watch;
 
 use crate::color::ColorResolver;
 use crate::disk::print_disks;
@@ -191,7 +190,7 @@ fn system_command(install: bool, assume_yes: bool) -> std::io::Result<()> {
 
 fn usage() -> String {
     format!(
-        "{}: ubuntu-motd [--themes | --theme NAME | --watch [SECONDS] | --init-config | --install [--yes] | --uninstall [--yes] | --update | --version]",
+        "{}: ubuntu-motd [--themes | --theme NAME | --init-config | --install [--yes] | --uninstall [--yes] | --update | --version]",
         tr("usage", "uso")
     )
 }
@@ -211,14 +210,6 @@ fn main() -> ExitCode {
         Some("--theme") if args.len() > 1 => {
             print_motd(&args[1]);
             Ok(())
-        }
-        Some("--watch") => {
-            if args.len() > 2 {
-                eprintln!("{}", usage());
-                return ExitCode::FAILURE;
-            }
-            watch::parse_interval(args.get(1).map(String::as_str))
-                .and_then(|secs| watch::run(&color::selected(), secs))
         }
         Some("--update") => update::update(),
         // Run in the background by the MOTD itself to refresh the cached latest version.
