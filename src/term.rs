@@ -1,5 +1,6 @@
-//! Terminal width detection with a 60-column fallback.
+//! Terminal width detection with a 60-column fallback and configurable `max_width`.
 
+use serde::Deserialize;
 use std::fs::File;
 use std::process::{Command, Stdio};
 
@@ -14,6 +15,35 @@ pub fn width() -> usize {
         return cols;
     }
     tty_width().unwrap_or(DEFAULT_WIDTH)
+}
+
+/// Reads `max_width` from `theme.yml`: `DEFAULT_WIDTH` when omitted, `0` for no cap.
+pub fn max_width() -> usize {
+    parse_max_width(&crate::config::read("theme.yml"))
+}
+
+/// Effective render width: detected terminal width bounded by `max_width` from `theme.yml`.
+pub fn render_width() -> usize {
+    apply_max_width(width(), max_width())
+}
+
+fn parse_max_width(yml: &str) -> usize {
+    #[derive(Deserialize)]
+    struct ThemeWidth {
+        max_width: Option<usize>,
+    }
+    serde_yaml_ng::from_str::<ThemeWidth>(yml)
+        .ok()
+        .and_then(|cfg| cfg.max_width)
+        .unwrap_or(DEFAULT_WIDTH)
+}
+
+fn apply_max_width(term_width: usize, cap: usize) -> usize {
+    if cap == 0 {
+        term_width
+    } else {
+        term_width.min(cap)
+    }
 }
 
 fn parse_columns(raw: &str) -> Option<usize> {
@@ -58,5 +88,28 @@ mod tests {
         assert_eq!(parse_stty_size("40 52"), Some(52));
         assert_eq!(parse_stty_size("24 0"), None);
         assert_eq!(parse_stty_size(""), None);
+    }
+
+    #[test]
+    fn parses_max_width_and_applies_cap() {
+        // Missing or unparseable -> default 60
+        assert_eq!(parse_max_width("theme: catppuccin-mocha\n"), DEFAULT_WIDTH);
+        assert_eq!(parse_max_width(""), DEFAULT_WIDTH);
+        assert_eq!(parse_max_width("max_width: not-a-number\n"), DEFAULT_WIDTH);
+
+        // Explicit positive cap
+        assert_eq!(parse_max_width("max_width: 60\n"), 60);
+        assert_eq!(parse_max_width("max_width: 100\n"), 100);
+
+        // 0 means uncapped
+        assert_eq!(parse_max_width("max_width: 0\n"), 0);
+
+        // Applying cap to detected terminal width
+        assert_eq!(apply_max_width(120, 60), 60);
+        assert_eq!(apply_max_width(44, 60), 44);
+        assert_eq!(apply_max_width(120, 100), 100);
+        assert_eq!(apply_max_width(80, 100), 80);
+        assert_eq!(apply_max_width(120, 0), 120);
+        assert_eq!(apply_max_width(44, 0), 44);
     }
 }

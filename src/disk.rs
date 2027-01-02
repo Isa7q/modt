@@ -3,7 +3,7 @@
 use crate::ModuleConfig;
 use crate::color::ColorResolver;
 use crate::lang::tr;
-use crate::term::{self, DEFAULT_WIDTH};
+use crate::term;
 use sysinfo::Disks;
 
 /// Kernel paths and the layers Docker mounts for each container are not disks.
@@ -20,7 +20,7 @@ pub fn print_disks(config: &ModuleConfig, resolver: &ColorResolver) {
     let p_color = resolver.get_color("primaria");
     let b_fill = resolver.get_color("barra_preenchida");
     let reset = resolver.get_color("reset");
-    let max_width = term::width();
+    let max_width = term::render_width();
 
     println!("\n{}{}:{}", p_color, tr("Disk Usage", "Discos"), reset);
     let style = bar_style(config);
@@ -109,9 +109,9 @@ fn shorten_mount(mount: &str, max_len: usize) -> String {
     )
 }
 
-/// Formats one disk text line, capped at 60 columns and compacted on narrow terminals.
+/// Formats one disk text line to fit `max_width` and compacts on narrow terminals.
 fn format_disk_line(mount: &str, used_str: &str, total_str: &str, max_width: usize) -> String {
-    let target = max_width.min(DEFAULT_WIDTH);
+    let target = max_width;
     let sep = tr("used out of", "usados de  ");
     // Fixed overhead for the full layout: "  " + " " + 7 + " " + 11 + " " + 7 = 30 columns.
     let full_overhead = 2 + 1 + 7 + 1 + sep.chars().count() + 1 + 7;
@@ -172,10 +172,9 @@ fn bar_style(config: &ModuleConfig) -> BarStyle {
 }
 
 fn usage_bar_for(style: BarStyle, used_bytes: u64, total_bytes: u64, max_width: usize) -> String {
-    let (start, fill, empty, end, default_cells) = style.parts();
-    let target = max_width.min(DEFAULT_WIDTH);
+    let (start, fill, empty, end, _default_cells) = style.parts();
     let caps = start.chars().count() + end.chars().count();
-    let width = target.saturating_sub(2 + caps).min(default_cells).max(1);
+    let width = max_width.saturating_sub(2 + caps).max(1);
     let progress = if total_bytes > 0 {
         ((used_bytes as f64 / total_bytes as f64 * width as f64) as usize).min(width)
     } else {
@@ -190,7 +189,7 @@ fn usage_bar_for(style: BarStyle, used_bytes: u64, total_bytes: u64, max_width: 
 
 #[cfg(test)]
 fn usage_bar(style: BarStyle, used_bytes: u64, total_bytes: u64) -> String {
-    usage_bar_for(style, used_bytes, total_bytes, DEFAULT_WIDTH)
+    usage_bar_for(style, used_bytes, total_bytes, term::DEFAULT_WIDTH)
 }
 
 #[cfg(test)]
