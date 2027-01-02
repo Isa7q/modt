@@ -221,3 +221,43 @@ fn version_flag_reports_the_package_version() {
         format!("ubuntu-motd {}", env!("CARGO_PKG_VERSION"))
     );
 }
+
+#[test]
+fn disk_panel_fits_narrow_columns_env() {
+    let home = std::env::temp_dir().join(format!("motd-cols-{}", std::process::id()));
+    let config_dir = home.join(".config/modt/config.d");
+    fs::create_dir_all(&config_dir).unwrap();
+    fs::write(
+        config_dir.join("03-disk.yml"),
+        "enabled: true\nmodule_type: \"disk\"\nbar_style: plain\n",
+    )
+    .unwrap();
+
+    let output = Command::new(env!("CARGO_BIN_EXE_ubuntu-motd"))
+        .env("HOME", &home)
+        .env("COLUMNS", "42")
+        .env("UBUNTU_MOTD_NO_UPDATE_CHECK", "1")
+        .output()
+        .unwrap();
+    fs::remove_dir_all(&home).unwrap();
+    assert!(output.status.success());
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let mut plain = String::new();
+    let mut chars = stdout.chars();
+    while let Some(c) = chars.next() {
+        if c == '\x1b' {
+            chars.by_ref().find(|&c| c == 'm');
+        } else {
+            plain.push(c);
+        }
+    }
+    let panel = disk_panel(&plain);
+    for line in panel.lines() {
+        assert!(
+            line.chars().count() <= 42,
+            "line exceeded 42 columns ({}): {line:?}",
+            line.chars().count()
+        );
+    }
+}

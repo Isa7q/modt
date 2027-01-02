@@ -3,6 +3,7 @@
 use crate::ModuleConfig;
 use crate::color::ColorResolver;
 use crate::lang::tr;
+use crate::term::{self, DEFAULT_WIDTH};
 use sysinfo::Disks;
 
 /// Kernel paths and the layers Docker mounts for each container are not disks.
@@ -19,6 +20,7 @@ pub fn print_disks(config: &ModuleConfig, resolver: &ColorResolver) {
     let p_color = resolver.get_color("primaria");
     let b_fill = resolver.get_color("barra_preenchida");
     let reset = resolver.get_color("reset");
+    let max_width = term::width();
 
     println!("\n{}{}:{}", p_color, tr("Disk Usage", "Discos"), reset);
     let style = bar_style(config);
@@ -65,33 +67,10 @@ pub fn print_disks(config: &ModuleConfig, resolver: &ColorResolver) {
         let used_str = format_size(used_bytes);
         let total_str = format_size(total_bytes);
 
-        // Fixed width for the text columns
-        let mount_width = 30;
-
-        // Shorten long mount points
-        let display_mount = if mount.chars().count() > mount_width {
-            format!(
-                "...{}",
-                mount
-                    .chars()
-                    .skip(mount.chars().count().saturating_sub(mount_width - 3))
-                    .collect::<String>()
-            )
-        } else {
-            mount
-        };
-
-        // Aligned line, about 60 columns
-        let line = format!(
-            "  {:<30} {:>7} {} {:>7}",
-            display_mount,
-            used_str,
-            tr("used out of", "usados de  "),
-            total_str
-        );
+        let line = format_disk_line(&mount, &used_str, &total_str, max_width);
         println!("{}", line);
 
-        let bar = usage_bar(style, used_bytes, total_bytes);
+        let bar = usage_bar_for(style, used_bytes, total_bytes, max_width);
 
         // Bar color by usage: warning from 75%, critical from 95%
         let percent = if total_bytes > 0 {
@@ -107,6 +86,44 @@ pub fn print_disks(config: &ModuleConfig, resolver: &ColorResolver) {
         println!("  {}{}{}", color, bar, reset);
     }
     println!();
+}
+
+/// Shortens long mount points from the left so the trailing directory stays visible.
+fn shorten_mount(mount: &str, max_len: usize) -> String {
+    let len = mount.chars().count();
+    if len <= max_len {
+        return mount.to_string();
+    }
+    if max_len <= 3 {
+        return mount
+            .chars()
+            .skip(len.saturating_sub(max_len))
+            .collect::<String>();
+    }
+    format!(
+        "...{}",
+        mount
+            .chars()
+            .skip(len.saturating_sub(max_len - 3))
+            .collect::<String>()
+    )
+}
+
+/// Formats one disk text line, capped at 60 columns and compacted on narrow terminals.
+fn format_disk_line(mount: &str, used_str: &str, total_str: &str, max_width: usize) -> String {
+    let target = max_width.min(DEFAULT_WIDTH);
+    let sep = tr("used out of", "usados de  ");
+    // Fixed overhead for the full layout: "  " + " " + 7 + " " + 11 + " " + 7 = 30 columns.
+    let full_overhead = 2 + 1 + 7 + 1 + sep.chars().count() + 1 + 7;
+    if target >= 46 {
+        let mount_width = target.saturating_sub(full_overhead);
+        let display_mount = shorten_mount(mount, mount_width);
+        return format!("  {display_mount:<mount_width$} {used_str:>7} {sep} {total_str:>7}");
+    }
+    let stats = format!("{used_str}/{total_str}");
+    let mount_width = target.saturating_sub(2 + 1 + stats.len());
+    let display_mount = shorten_mount(mount, mount_width);
+    format!("  {display_mount:<mount_width$} {stats}")
 }
 
 /// How the usage bar is drawn (`bar_style` in the disk module).
@@ -154,8 +171,11 @@ fn bar_style(config: &ModuleConfig) -> BarStyle {
     }
 }
 
-fn usage_bar(style: BarStyle, used_bytes: u64, total_bytes: u64) -> String {
-    let (start, fill, empty, end, width) = style.parts();
+fn usage_bar_for(style: BarStyle, used_bytes: u64, total_bytes: u64, max_width: usize) -> String {
+    let (start, fill, empty, end, default_cells) = style.parts();
+    let target = max_width.min(DEFAULT_WIDTH);
+    let caps = start.chars().count() + end.chars().count();
+    let width = target.saturating_sub(2 + caps).min(default_cells).max(1);
     let progress = if total_bytes > 0 {
         ((used_bytes as f64 / total_bytes as f64 * width as f64) as usize).min(width)
     } else {
@@ -166,6 +186,11 @@ fn usage_bar(style: BarStyle, used_bytes: u64, total_bytes: u64) -> String {
         fill.repeat(progress),
         empty.repeat(width - progress)
     )
+}
+
+#[cfg(test)]
+fn usage_bar(style: BarStyle, used_bytes: u64, total_bytes: u64) -> String {
+    usage_bar_for(style, used_bytes, total_bytes, DEFAULT_WIDTH)
 }
 
 #[cfg(test)]

@@ -9,6 +9,7 @@ mod landscape;
 mod lang;
 mod logo;
 mod system;
+mod term;
 mod update;
 
 use crate::color::ColorResolver;

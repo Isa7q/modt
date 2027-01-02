@@ -42,3 +42,29 @@ fn hides_container_layers_but_keeps_real_disks() {
     assert!(is_shown("fuse.rclone", "/mnt/drive", 1));
     assert!(!is_shown("ext4", "/app/docker/volumes/cache/_data", 0));
 }
+
+#[test]
+fn narrows_disk_line_and_bar_to_fit_split_terminals() {
+    for max_width in [50, 40, 30] {
+        let line = format_disk_line("/mnt/google-drive", "65.3G", "5.0T", max_width);
+        assert!(
+            line.chars().count() <= max_width,
+            "width {max_width}: got {} chars: {line:?}",
+            line.chars().count()
+        );
+        for style in [BarStyle::Nerd, BarStyle::Plain] {
+            let bar = usage_bar_for(style, 50, 100, max_width);
+            assert!(
+                bar.chars().count() + 2 <= max_width,
+                "{style:?} width {max_width}: got {} cols",
+                bar.chars().count() + 2
+            );
+        }
+    }
+
+    let wide = format_disk_line("/app", "110.2G", "170.6G", 120);
+    assert_eq!(wide.chars().count(), 60, "{wide:?}");
+
+    let compact = format_disk_line("/mnt/google-drive", "65.3G", "5.0T", 40);
+    assert!(compact.contains("65.3G/5.0T"), "{compact:?}");
+}
